@@ -85,7 +85,9 @@
   }
   .status-select { font-size: var(--fs-s); padding: 4px 6px; }
   .rm-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: var(--fs-m); padding: 2px 6px; }
-  .rm-btn:hover { color: var(--letgo); }
+  /* --letgoはvar(--bg)背景で4.43:1とWCAG AA(4.5:1)を僅かに下回るため、
+     他の小文字と同様テキスト用の--letgo-text(白背景5.50:1/var(--bg)背景5.11:1)を使う。 */
+  .rm-btn:hover { color: var(--letgo-text); }
   .empty { color: var(--muted); text-align: center; padding: 24px 0; font-size: var(--fs-m); }
   .cheapest-tag { font-size: var(--fs-xs); color: var(--keep-text); font-weight: 700; margin-left: 4px; }
   .expired-tag { font-size: var(--fs-xs); color: #fff; background: var(--letgo); padding: 2px 9px; border-radius: 999px; font-weight: 700; margin-left: 6px; white-space: nowrap; }
@@ -719,6 +721,9 @@
         urlLink.rel = "noopener noreferrer";
         urlLink.title = u;
         urlLink.textContent = sourceUrls.length > 1 ? ("🔗" + (i + 1)) : "🔗 開く";
+        // titleはスクリーンリーダーで読み上げられないため、「情報元」チップの文脈が
+        // 伝わるよう文言+URLをaria-labelにも補う(🔗1/🔗2だけでは何のリンクか伝わらない)。
+        urlLink.setAttribute("aria-label", "情報元" + (sourceUrls.length > 1 ? ((i + 1) + "件目") : "") + "を開く: " + u);
         urlLink.style.marginRight = "6px";
         chip.appendChild(urlLink);
       });
