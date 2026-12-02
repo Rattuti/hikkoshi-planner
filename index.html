@@ -230,6 +230,12 @@
       </label>
       <label>備考<input type="text" id="quoteNote" placeholder="任意"></label>
     </div>
+    <div class="hint" style="margin-top:8px;">別料金(見積額に含まれていない分だけ。含まれていれば空欄)</div>
+    <div class="form-grid" style="margin-top:4px;">
+      <label>エアコン取り外し・設置(円)<input type="number" id="quoteAircon" placeholder="例: 15000"></label>
+      <label>大型家電の移動(円)<input type="number" id="quoteAppliance" placeholder="例: 8000"></label>
+      <label>長距離の割増(円)<input type="number" id="quoteLongdist" placeholder="例: 10000"></label>
+    </div>
     <div class="hint" style="margin-top:4px;">見積書の写真から金額を読み取る(任意・精度は完全ではないため確認してください)</div>
     <div class="row" style="margin-top:4px;">
       <input type="file" id="quoteImageInput" accept="image/*" aria-label="見積書の写真から金額を読み取る">
@@ -242,7 +248,7 @@
           <col style="width:26%"><col style="width:16%"><col style="width:12%">
           <col style="width:15%"><col style="width:21%"><col style="width:10%">
         </colgroup>
-        <thead><tr><th>業者名</th><th>見積額</th><th>丁寧さ</th><th>取得日</th><th>備考</th><th></th></tr></thead>
+        <thead><tr><th>業者名</th><th>総額</th><th>丁寧さ</th><th>取得日</th><th>備考</th><th></th></tr></thead>
         <tbody id="quoteBody"></tbody>
       </table>
     </div>
@@ -284,6 +290,10 @@
       <label>日当たり<select id="propSunlight"></select></label>
       <label>建物構造<select id="propStructure"></select></label>
       <label>情報元URL<input type="text" id="propUrl" placeholder="例: https://suumo.jp/..."></label>
+      <label>敷金(家賃の何か月)<input type="number" step="0.5" id="propDeposit" placeholder="例: 1"></label>
+      <label>礼金(家賃の何か月)<input type="number" step="0.5" id="propKeyMoney" placeholder="例: 1"></label>
+      <label>仲介手数料(円)<input type="number" id="propAgentFee" placeholder="例: 93500"></label>
+      <label>その他初期費用(円)<input type="number" id="propOtherInit" placeholder="保証会社・鍵交換・火災保険など"></label>
     </div>
     <button type="button" id="addPropBtn">候補物件を追加</button>
 
@@ -657,6 +667,8 @@
     return [
       ["住所", p.address || "-"],
       ["家賃", formatYen(p.rent)],
+      ["敷金/礼金", (p.depositMonths != null ? p.depositMonths + "か月" : "-") + " / " + (p.keyMoneyMonths != null ? p.keyMoneyMonths + "か月" : "-")],
+      ["初期費用(目安)", formatYen(propInitialCost(p))],
       ["広さ", p.size != null ? p.size + "m²" : "-"],
       ["築年数", p.age != null ? p.age + "年" : "-"],
       ["駅徒歩", p.stationMin != null ? p.stationMin + "分" : "-"],
@@ -962,11 +974,30 @@
       amount: typeof row["見積額"] === "number" ? row["見積額"] : null,
       date: row["date:取得日:start"] || "",
       care: typeof row["丁寧さ"] === "number" ? row["丁寧さ"] : null,
-      note: row["備考"] || ""
+      note: row["備考"] || "",
+      aircon: typeof row["エアコン費"] === "number" ? row["エアコン費"] : null,
+      appliance: typeof row["大型家電費"] === "number" ? row["大型家電費"] : null,
+      longdist: typeof row["長距離費"] === "number" ? row["長距離費"] : null
     };
+  }
+  // 業者ごとに見積額へ含む項目が違うため、別料金(エアコン・大型家電・長距離)を
+  // 足した総額で比べる。見積額が空なら総額も出さない。
+  function quoteTotal(q) {
+    if (typeof q.amount !== "number") return null;
+    return q.amount + (q.aircon || 0) + (q.appliance || 0) + (q.longdist || 0);
+  }
+  function quoteExtrasText(q) {
+    var parts = [];
+    if (q.aircon) parts.push("エアコン " + formatYen(q.aircon));
+    if (q.appliance) parts.push("大型家電 " + formatYen(q.appliance));
+    if (q.longdist) parts.push("長距離 " + formatYen(q.longdist));
+    return parts.length ? "基本 " + formatYen(q.amount) + " + " + parts.join(" + ") : "";
   }
   function quoteToProps(q) {
     var props = { "業者名": q.company, "見積額": q.amount, "丁寧さ": (q.care || q.care === 0) ? q.care : null, "備考": q.note || "" };
+    if (q.aircon != null) props["エアコン費"] = q.aircon;
+    if (q.appliance != null) props["大型家電費"] = q.appliance;
+    if (q.longdist != null) props["長距離費"] = q.longdist;
     if (q.date) props["date:取得日:start"] = q.date;
     return props;
   }
@@ -980,16 +1011,16 @@
     // "|| Infinity" だと見積額0円のケースがInfinity扱いになり最安のはずが最後に並ぶため、
     // 数値かどうかで明示的に判定する。
     var amountOrInfinity = function (n) { return typeof n === "number" ? n : Infinity; };
-    var sorted = state.quotes.slice().sort(function (a, b) { return amountOrInfinity(a.amount) - amountOrInfinity(b.amount); });
+    var sorted = state.quotes.slice().sort(function (a, b) { return amountOrInfinity(quoteTotal(a)) - amountOrInfinity(quoteTotal(b)); });
     document.getElementById("quoteEmpty").style.display = sorted.length ? "none" : "block";
-    var cheapest = sorted.length ? sorted[0].amount : null;
+    var cheapest = sorted.length ? quoteTotal(sorted[0]) : null;
     var bestCare = sorted.reduce(function (m, q) { return (q.care && (!m || q.care > m)) ? q.care : m; }, null);
 
     sorted.forEach(function (q) {
       var tr = document.createElement("tr");
 
       var tdCompany = createNameCell(q.company);
-      if (cheapest !== null && q.amount === cheapest) {
+      if (cheapest !== null && quoteTotal(q) === cheapest) {
         var tag = document.createElement("span");
         tag.className = "cheapest-tag";
         tag.textContent = "最安";
@@ -1003,13 +1034,22 @@
         tdCompany.appendChild(careTag);
       }
 
-      var tdAmount = createDataCell("見積額", formatYen(q.amount));
-      if (cheapest !== null && q.amount !== cheapest) {
+      var total = quoteTotal(q);
+      var tdAmount = createDataCell("総額", formatYen(total));
+      if (cheapest !== null && total !== null && total !== cheapest) {
         var diff = document.createElement("span");
         diff.className = "hint";
         diff.style.margin = "0 0 0 6px";
-        diff.textContent = "(+" + formatYen(q.amount - cheapest) + ")";
+        diff.textContent = "(+" + formatYen(total - cheapest) + ")";
         tdAmount.appendChild(diff);
+      }
+      var extras = quoteExtrasText(q);
+      if (extras) {
+        var br = document.createElement("span");
+        br.className = "hint";
+        br.style.display = "block"; br.style.margin = "2px 0 0";
+        br.textContent = extras;
+        tdAmount.appendChild(br);
       }
 
       var tdCare = createDataCell("丁寧さ", q.care ? "★".repeat(q.care) + "☆".repeat(5 - q.care) : "未評価");
@@ -1090,7 +1130,7 @@
     var ctx = setup.ctx, w = setup.w, h = setup.h;
     var legend = document.getElementById("quoteChartLegend");
     legend.innerHTML = "";
-    var dated = state.quotes.filter(function (q) { return q.date && typeof q.amount === "number"; });
+    var dated = state.quotes.filter(function (q) { return q.date && typeof q.amount === "number"; }).map(function (q) { return Object.assign({}, q, { amount: quoteTotal(q) }); });
     if (!dated.length) {
       // #9ca3afは白背景で2.5:1程度しかなくWCAG AA(4.5:1)を下回るため、
       // --mutedと同じ#5c6d6d(4.5:1超)に揃える。
@@ -1176,8 +1216,21 @@
       status: row["決定ステータス"] || "検討中",
       favorite: row["お気に入り"] === "__YES__",
       tags: Array.isArray(row["タグ"]) ? row["タグ"] : [],
-      createdTime: row.createdTime || null
+      createdTime: row.createdTime || null,
+      depositMonths: typeof row["敷金_月"] === "number" ? row["敷金_月"] : null,
+      keyMoneyMonths: typeof row["礼金_月"] === "number" ? row["礼金_月"] : null,
+      agentFee: typeof row["仲介手数料"] === "number" ? row["仲介手数料"] : null,
+      otherInit: typeof row["その他初期費用"] === "number" ? row["その他初期費用"] : null
     };
+  }
+  // 初期費用の目安 = 家賃×(敷金+礼金の月数) + 仲介手数料 + その他。
+  // どれも未入力なら null(「-」表示)にして、0円と区別する。
+  function propInitialCost(p) {
+    var hasAny = [p.depositMonths, p.keyMoneyMonths, p.agentFee, p.otherInit].some(function (v) { return v != null; });
+    if (!hasAny) return null;
+    var months = (p.depositMonths || 0) + (p.keyMoneyMonths || 0);
+    if (months && p.rent == null) return null;
+    return (p.rent || 0) * months + (p.agentFee || 0) + (p.otherInit || 0);
   }
   function propToProps(p) {
     return {
@@ -1185,7 +1238,9 @@
       "駅徒歩分": p.stationMin, "階数": p.floor, "方角": p.direction, "日当たり": p.sunlight,
       "建物構造": p.structure, "参照リンク": p.sourceUrl || "",
       "カスタムチェック": encodeList(p.customChecked), "決定ステータス": p.status,
-      "お気に入り": p.favorite ? "__YES__" : "__NO__", "タグ": p.tags || []
+      "お気に入り": p.favorite ? "__YES__" : "__NO__", "タグ": p.tags || [],
+      "敷金_月": p.depositMonths, "礼金_月": p.keyMoneyMonths,
+      "仲介手数料": p.agentFee, "その他初期費用": p.otherInit
     };
   }
   function loadProperties() {
@@ -1598,6 +1653,22 @@
         editField("家賃(円)", p.rent, function (v) {
           p.rent = parseNumOrNull(v); renderAll();
           notionUpdateSafe(p.notionId, { "家賃": p.rent }, "家賃の同期に失敗しました");
+        });
+        editField("敷金(か月)", p.depositMonths, function (v) {
+          p.depositMonths = parseNumOrNull(v); renderAll();
+          notionUpdateSafe(p.notionId, { "敷金_月": p.depositMonths }, "敷金の同期に失敗しました");
+        });
+        editField("礼金(か月)", p.keyMoneyMonths, function (v) {
+          p.keyMoneyMonths = parseNumOrNull(v); renderAll();
+          notionUpdateSafe(p.notionId, { "礼金_月": p.keyMoneyMonths }, "礼金の同期に失敗しました");
+        });
+        editField("仲介手数料(円)", p.agentFee, function (v) {
+          p.agentFee = parseNumOrNull(v); renderAll();
+          notionUpdateSafe(p.notionId, { "仲介手数料": p.agentFee }, "仲介手数料の同期に失敗しました");
+        });
+        editField("その他初期費用(円)", p.otherInit, function (v) {
+          p.otherInit = parseNumOrNull(v); renderAll();
+          notionUpdateSafe(p.notionId, { "その他初期費用": p.otherInit }, "その他初期費用の同期に失敗しました");
         });
         editField("広さ(m²)", p.size, function (v) {
           p.size = parseNumOrNull(v); renderAll();
@@ -2302,7 +2373,10 @@
         company: company, amount: parseFloat(amountRaw),
         date: document.getElementById("quoteDate").value || "",
         care: careRaw === "" ? null : parseInt(careRaw, 10),
-        note: document.getElementById("quoteNote").value.trim()
+        note: document.getElementById("quoteNote").value.trim(),
+        aircon: parseNumOrNull(document.getElementById("quoteAircon").value),
+        appliance: parseNumOrNull(document.getElementById("quoteAppliance").value),
+        longdist: parseNumOrNull(document.getElementById("quoteLongdist").value)
       };
       state.quotes.push(q);
       document.getElementById("quoteCompany").value = "";
@@ -2310,6 +2384,7 @@
       document.getElementById("quoteDate").value = "";
       document.getElementById("quoteCare").value = "";
       document.getElementById("quoteNote").value = "";
+      ["quoteAircon", "quoteAppliance", "quoteLongdist"].forEach(function (id) { document.getElementById(id).value = ""; });
       document.getElementById("quoteImageInput").value = "";
       document.getElementById("ocrStatus").textContent = "";
       renderAll();
@@ -2409,10 +2484,12 @@
         structure: document.getElementById("propStructure").value || "不明",
         sourceUrl: document.getElementById("propUrl").value.trim(),
         customChecked: [], status: "検討中", favorite: false, tags: [],
-        createdTime: new Date().toISOString()
+        createdTime: new Date().toISOString(),
+        depositMonths: numOrNull("propDeposit"), keyMoneyMonths: numOrNull("propKeyMoney"),
+        agentFee: numOrNull("propAgentFee"), otherInit: numOrNull("propOtherInit")
       };
       state.properties.push(p);
-      ["propName", "propAddress", "propRent", "propSize", "propAge", "propStation", "propFloor", "propUrl"].forEach(function (id) {
+      ["propName", "propAddress", "propRent", "propSize", "propAge", "propStation", "propFloor", "propUrl", "propDeposit", "propKeyMoney", "propAgentFee", "propOtherInit"].forEach(function (id) {
         document.getElementById(id).value = "";
       });
       renderAll();
@@ -2507,7 +2584,7 @@
     });
 
     bindEnterToSubmit(["quoteCompany", "quoteAmount", "quoteDate", "quoteNote"], "addQuoteBtn");
-    bindEnterToSubmit(["propName", "propAddress", "propRent", "propSize", "propAge", "propStation", "propFloor", "propUrl"], "addPropBtn");
+    bindEnterToSubmit(["propName", "propAddress", "propRent", "propSize", "propAge", "propStation", "propFloor", "propUrl", "propDeposit", "propKeyMoney", "propAgentFee", "propOtherInit"], "addPropBtn");
     bindEnterToSubmit(["criteriaInput"], "addCriteriaBtn");
     bindEnterToSubmit(["roomName", "roomDepth", "roomWidth", "roomHeight"], "addRoomBtn");
     bindEnterToSubmit(["discountInput"], "addDiscountBtn");
