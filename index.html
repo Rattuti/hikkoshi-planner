@@ -1619,11 +1619,12 @@
 
         var editGrid = document.createElement("div");
         editGrid.className = "form-grid";
-        function editField(labelText, value, onChange, type) {
+        function editField(labelText, value, onChange, type, step) {
           var label = document.createElement("label");
           label.textContent = labelText;
           var input = document.createElement("input");
           input.type = type || "number";
+          if (step) input.step = step;
           input.value = value != null ? value : "";
           input.addEventListener("change", function () { onChange(input.value); });
           label.appendChild(input);
@@ -1657,11 +1658,11 @@
         editField("敷金(か月)", p.depositMonths, function (v) {
           p.depositMonths = parseNumOrNull(v); renderAll();
           notionUpdateSafe(p.notionId, { "敷金_月": p.depositMonths }, "敷金の同期に失敗しました");
-        });
+        }, "number", "0.5");
         editField("礼金(か月)", p.keyMoneyMonths, function (v) {
           p.keyMoneyMonths = parseNumOrNull(v); renderAll();
           notionUpdateSafe(p.notionId, { "礼金_月": p.keyMoneyMonths }, "礼金の同期に失敗しました");
-        });
+        }, "number", "0.5");
         editField("仲介手数料(円)", p.agentFee, function (v) {
           p.agentFee = parseNumOrNull(v); renderAll();
           notionUpdateSafe(p.notionId, { "仲介手数料": p.agentFee }, "仲介手数料の同期に失敗しました");
@@ -2583,7 +2584,7 @@
       createAndSync(DS.discounts.id, { "項目名": name, "状態": "未検討" }, d, "割引項目の追加の同期に失敗しました");
     });
 
-    bindEnterToSubmit(["quoteCompany", "quoteAmount", "quoteDate", "quoteNote"], "addQuoteBtn");
+    bindEnterToSubmit(["quoteCompany", "quoteAmount", "quoteDate", "quoteNote", "quoteAircon", "quoteAppliance", "quoteLongdist"], "addQuoteBtn");
     bindEnterToSubmit(["propName", "propAddress", "propRent", "propSize", "propAge", "propStation", "propFloor", "propUrl", "propDeposit", "propKeyMoney", "propAgentFee", "propOtherInit"], "addPropBtn");
     bindEnterToSubmit(["criteriaInput"], "addCriteriaBtn");
     bindEnterToSubmit(["roomName", "roomDepth", "roomWidth", "roomHeight"], "addRoomBtn");
