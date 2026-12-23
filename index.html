@@ -280,7 +280,7 @@
 
     <div class="form-grid" style="margin-top:14px;">
       <label>物件名<input type="text" id="propName" placeholder="例: ○○マンション101" required></label>
-      <label>住所<input type="text" id="propAddress" placeholder="例: 大阪府吹田市○○1-2-3"></label>
+      <label>住所<input type="text" id="propAddress" placeholder="例: 東京都新宿区西新宿2-8-1"></label>
       <label>家賃(円)<input type="number" id="propRent" placeholder="例: 85000"></label>
       <label>広さ(m²)<input type="number" id="propSize" placeholder="例: 45"></label>
       <label>築年数(年)<input type="number" id="propAge" placeholder="例: 10"></label>
@@ -2626,7 +2626,7 @@
         state.discounts.push({ id: makeTempId(), notionId: null, name: name, status: "未検討" });
       });
       state.properties.push(
-        { id: makeTempId(), notionId: null, name: "○○マンション101", address: "大阪府吹田市江坂町1-2-3", lat: null, lng: null, rent: 85000, size: 45, age: 10, stationMin: 8, floor: 3, direction: "南", sunlight: "良い", structure: "鉄筋コンクリート(RC)", sourceUrl: "https://suumo.jp/", customChecked: [], status: "有力候補", favorite: false, tags: [] },
+        { id: makeTempId(), notionId: null, name: "○○マンション101", address: "東京都新宿区西新宿2-8-1", lat: null, lng: null, rent: 85000, size: 45, age: 10, stationMin: 8, floor: 3, direction: "南", sunlight: "良い", structure: "鉄筋コンクリート(RC)", sourceUrl: "https://suumo.jp/", customChecked: [], status: "有力候補", favorite: false, tags: [] },
         { id: makeTempId(), notionId: null, name: "△△荘202", address: "", lat: null, lng: null, rent: 62000, size: 28, age: 22, stationMin: 12, floor: 2, direction: "北東", sunlight: "普通", structure: "木造", sourceUrl: "", customChecked: [], status: "検討中", favorite: false, tags: [] }
       );
       setSyncStatus("ローカルモードです(このページを閉じるとデータは消えます)");
